@@ -171,7 +171,24 @@ export const groupFilesInFolders = (files, groupingMinimumDepth = 1, groupingThr
 	const lines = [];
 	for (const [folder, filesInFolder] of Object.entries(groups)) {
 		if (filesInFolder.length > groupingThresholdCount) {
-			lines.push(`- ${folder}/* ${chalk.bold.white(`(${filesInFolder.length} files)`)}`);
+			const hasNestedFiles = filesInFolder.some(file => file.split('/').slice(groupingMinimumDepth).join('/').includes('/'));
+			let glob = `${folder}/*`;
+
+			if (hasNestedFiles) {
+				const fileExtensions = filesInFolder.map(file => path.posix.extname(file));
+				const hasExtensionlessFiles = fileExtensions.some(extension => !extension || extension === '.');
+				const extensions = [...new Set(fileExtensions.filter(extension => extension && extension !== '.'))].toSorted((a, b) => a.localeCompare(b));
+
+				if (hasExtensionlessFiles || extensions.length === 0) {
+					glob = `${folder}/**/*`;
+				} else if (extensions.length === 1) {
+					glob = `${folder}/**/*${extensions[0]}`;
+				} else {
+					glob = `${folder}/**/*.{${extensions.map(extension => extension.slice(1)).join(',')}}`;
+				}
+			}
+
+			lines.push(`- ${glob} ${chalk.bold.white(`(${filesInFolder.length} files)`)}`);
 			continue;
 		}
 
